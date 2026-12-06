@@ -14,6 +14,9 @@ public class GameStartManager : NetworkBehaviour
     [Range(0f, 1f)]
     [SerializeField] private float bgmVolume = 0.5f;
 
+    [Header("Countdown UI")]
+    [SerializeField] private GameObject taskImageObject;
+
     private readonly NetworkVariable<int> _countdown = new NetworkVariable<int>(
         -1, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
@@ -40,6 +43,7 @@ public class GameStartManager : NetworkBehaviour
         _bgmSource.volume = bgmVolume * AudioSettingsManager.BgmVolume;
         _bgmSource.spatialBlend = 0f;
         if (ingameBgm != null) _bgmSource.Play();
+        if (taskImageObject != null) taskImageObject.SetActive(false);
     }
 
     private void OnEnable()
@@ -59,12 +63,33 @@ public class GameStartManager : NetworkBehaviour
 
     public override void OnNetworkSpawn()
     {
+        _countdown.OnValueChanged += HandleCountdownChanged;
+        UpdateTaskImage(_countdown.Value);
+
         if (IsServer)
         {
             _deadClients.Clear();
             _allPlayersDead.Value = false;
             _rematchLoading = false;
             StartCoroutine(WaitAndCountdownRoutine());
+        }
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        _countdown.OnValueChanged -= HandleCountdownChanged;
+    }
+
+    private void HandleCountdownChanged(int oldVal, int newVal)
+    {
+        UpdateTaskImage(newVal);
+    }
+
+    private void UpdateTaskImage(int countdownValue)
+    {
+        if (taskImageObject != null)
+        {
+            taskImageObject.SetActive(countdownValue > 0);
         }
     }
 
@@ -87,7 +112,7 @@ public class GameStartManager : NetworkBehaviour
         MatchStartTime = Time.time;
     }
 
-    [ServerRpc(RequireOwnership = false)]
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     public void ReportPlayerDeathServerRpc(ulong clientId, float survivalTime)
     {
         if (!_deadClients.Add(clientId)) return;
@@ -135,7 +160,7 @@ public class GameStartManager : NetworkBehaviour
         BestTimesText = formattedText;
     }
 
-    [ServerRpc(RequireOwnership = false)]
+    [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
     public void RequestRematchServerRpc()
     {
         if (!_allPlayersDead.Value || _rematchLoading) return;

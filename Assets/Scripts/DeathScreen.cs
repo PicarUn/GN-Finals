@@ -21,6 +21,10 @@ public class DeathScreen : MonoBehaviour
     [Range(0f, 1f)]
     [SerializeField] private float deathBVolume = 1f;
 
+    [Header("Button Sounds")]
+    [SerializeField] private AudioClip buttonClickSound;
+    [SerializeField] private AudioClip buttonHoverSound;
+
     [Header("Timing")]
     [SerializeField] private float screenDelay = 1f;
     [SerializeField] private float fadeDuration = 1f;
@@ -30,6 +34,7 @@ public class DeathScreen : MonoBehaviour
     private bool _dead;
     private bool _spectating;
     private bool _showing;
+    private bool _hoveringMainMenu;
     private float _startTime;
     private float _survivalTime;
     private Camera _ownCamera;
@@ -195,8 +200,35 @@ public class DeathScreen : MonoBehaviour
         if (panel != null) panel.gameObject.SetActive(false);
     }
 
+    public void PlayHoverSound()
+    {
+        if (buttonHoverSound != null && _source != null)
+        {
+            _source.PlayOneShot(buttonHoverSound, AudioSettingsManager.SfxVolume);
+        }
+    }
+
+    private void PlayClickSound(bool persistAcrossScene = false)
+    {
+        if (buttonClickSound == null) return;
+        if (persistAcrossScene)
+        {
+            var go = new GameObject("ButtonClickSound");
+            DontDestroyOnLoad(go);
+            var src = go.AddComponent<AudioSource>();
+            src.spatialBlend = 0f;
+            src.PlayOneShot(buttonClickSound, AudioSettingsManager.SfxVolume);
+            Destroy(go, buttonClickSound.length + 0.1f);
+        }
+        else if (_source != null)
+        {
+            _source.PlayOneShot(buttonClickSound, AudioSettingsManager.SfxVolume);
+        }
+    }
+
     public void ReturnToMainMenu()
     {
+        PlayClickSound(persistAcrossScene: true);
         StopSpectating();
         if (NetworkManager.Singleton != null)
         {
@@ -213,6 +245,7 @@ public class DeathScreen : MonoBehaviour
         if (GameStartManager.Instance != null)
         {
             if (!GameStartManager.Instance.AllPlayersDead) return;
+            PlayClickSound(persistAcrossScene: true);
             GameStartManager.Instance.RequestRematchServerRpc();
         }
     }
@@ -260,6 +293,12 @@ public class DeathScreen : MonoBehaviour
             float btnW = 220f;
             float btnH = 48f;
             Rect menuBtnRect = new Rect((Screen.width - btnW) * 0.5f, Screen.height - 90f, btnW, btnH);
+            if (Event.current.type == EventType.Repaint)
+            {
+                bool isHovering = menuBtnRect.Contains(Event.current.mousePosition);
+                if (isHovering && !_hoveringMainMenu) PlayHoverSound();
+                _hoveringMainMenu = isHovering;
+            }
             if (GUI.Button(menuBtnRect, "MAIN MENU", btnStyle))
             {
                 ReturnToMainMenu();

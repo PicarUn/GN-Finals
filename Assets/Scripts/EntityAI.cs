@@ -754,8 +754,9 @@ public class EntityAI : NetworkBehaviour
         }
     }
 
-    private void OnDestroy()
+    public override void OnDestroy()
     {
+        base.OnDestroy();
         foreach (var mat in _materials)
         {
             if (mat != null) Destroy(mat);
